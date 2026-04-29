@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8" />
+<title>Movies Widget</title>
+
+<style>
+body {
+  font-family: sans-serif;
+  background: #eee;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+}
+
+.widget {
+  width: 280px;
+  background: white;
+  padding: 20px;
+  border-radius: 16px;
+  text-align: center;
+}
+
+.poster {
+  width: 100%;
+  border-radius: 10px;
+}
+
+button {
+  margin-top: 10px;
+  padding: 10px;
+  width: 100%;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.save {
+  background: black;
+  color: white;
+}
+
+.progress {
+  margin-top: 10px;
+  font-size: 13px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="widget">
+  <img id="poster" class="poster" />
+  <h3 id="title">Loading...</h3>
+
+  <button onclick="spin()">🎲 Spin</button>
+  <button class="save" onclick="save()">✔ Save</button>
+
+  <div class="progress" id="progress">0% (0/0)</div>
+</div>
+
+<script>
+
+const API = "https://notion-widget-server-zegk.onrender.com";
+
+let movies = [];
+let current = null;
+
+/* LOAD */
+async function load() {
+  const res = await fetch("https://api.themoviedb.org/3/movie/popular?api_key=YOUR_TMDB_KEY");
+  const data = await res.json();
+
+  movies = data.results || [];
+}
+
+/* SPIN */
+function spin() {
+  if (!movies.length) return;
+
+  current = movies[Math.floor(Math.random() * movies.length)];
+
+  document.getElementById("poster").src =
+    "https://image.tmdb.org/t/p/w500" + current.poster_path;
+
+  document.getElementById("title").innerText =
+    current.title;
+}
+
+/* SAVE */
+async function save() {
+  if (!current) return;
+
+  await fetch(API + "/watched", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      tmdbId: current.id,
+      title: current.title,
+      poster: "https://image.tmdb.org/t/p/w500" + current.poster_path
+    })
+  });
+
+  updateProgress();
+}
+
+/* PROGRESS (FIXED) */
+async function updateProgress() {
+  try {
+    const res = await fetch(API + "/progress");
+    const data = await res.json();
+
+    const total = data.total ?? 0;
+    const watched = data.watched ?? 0;
+    const percent = data.percent ?? 0;
+
+    document.getElementById("progress").innerText =
+      `${percent}% (${watched}/${total})`;
+
+  } catch (e) {
+    document.getElementById("progress").innerText =
+      `0% (0/0)`;
+  }
+}
+
+/* INIT */
+load().then(updateProgress);
+
+</script>
+
+</body>
+</html>
